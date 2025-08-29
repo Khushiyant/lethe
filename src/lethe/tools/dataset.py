@@ -241,13 +241,25 @@ class DatasetLoader:
         n_classes: int = 2,
         random_state: Optional[int] = None,
     ) -> Dataset:
-        """Create synthetic classification dataset for testing"""
+        """Create synthetic classification dataset with automatic parameter validation"""
         from sklearn.datasets import make_classification
+        import math
+
+        # Auto-calculate n_informative to satisfy sklearn constraints
+        # Constraint: n_classes * n_clusters_per_class <= 2^n_informative
+        # Default n_clusters_per_class = 2
+        min_informative = max(2, math.ceil(math.log2(n_classes * 2)))
+        n_informative = min(n_features, min_informative)
+
+        # Adjust n_clusters_per_class if needed for many classes
+        n_clusters_per_class = 1 if n_classes > 4 else 2
 
         X, y = make_classification(
             n_samples=n_samples,
             n_features=n_features,
             n_classes=n_classes,
+            n_informative=n_informative,
+            n_clusters_per_class=n_clusters_per_class,
             random_state=random_state,
         )
 
@@ -263,6 +275,8 @@ class DatasetLoader:
             metadata={
                 "source": "sklearn.datasets.make_classification",
                 "synthetic": True,
+                "n_informative": n_informative,
+                "n_clusters_per_class": n_clusters_per_class,
                 "random_state": random_state,
             },
         )
