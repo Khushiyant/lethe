@@ -33,6 +33,8 @@ from .tools.dataset import (
 
 from .utils.utils import ExperimentConfig, Timer, setup_logging, DataUtils, ModelUtils
 
+import numpy as np
+
 
 # Convenience functions
 def quick_unlearn(model, method, forget_data, retain_data=None, **kwargs):
@@ -59,10 +61,48 @@ def quick_unlearn(model, method, forget_data, retain_data=None, **kwargs):
     # Perform unlearning
     unlearn_result = unlearn(model, method, forget_data, retain_data, **kwargs)
 
+    # Perform evaluation
+    evaluator = UnlearningEvaluator()
+    
+    # Create a simple data split for evaluation
+    from .tools.dataset import UnlearningDataSplit
+    
+    # Create combined dataset for train
+    if retain_data:
+        train_X = np.vstack([forget_data.X, retain_data.X])
+        train_y = np.concatenate([forget_data.y, retain_data.y])
+        train_data = Dataset(X=train_X, y=train_y)
+        forget_indices = list(range(forget_data.n_samples))
+    else:
+        train_data = forget_data
+        forget_indices = list(range(forget_data.n_samples))
+    
+    data_split = UnlearningDataSplit(
+        train=train_data,
+        test=retain_data if retain_data else forget_data,
+        forget=forget_data,
+        retain=retain_data if retain_data else forget_data,
+        forget_indices=forget_indices
+    )
+    
+    evaluation_result = evaluator.evaluate_unlearning(
+        original_model=unlearn_result.original_model,
+        unlearned_model=unlearn_result.unlearned_model,
+        data_split=data_split
+    )
+
+    # Perform verification
+    verifier = UnlearningVerifier()
+    verification_result = verifier.verify_unlearning(
+        original_model=unlearn_result.original_model,
+        unlearned_model=unlearn_result.unlearned_model,
+        data_split=data_split
+    )
+
     return {
         "unlearning_result": unlearn_result,
-        "execution_time": unlearn_result.execution_time,
-        "metrics": unlearn_result.metrics,
+        "evaluation": evaluation_result,
+        "verification": verification_result,
     }
 
 
